@@ -22,6 +22,10 @@ C'est tout. Les données sont stockées **localement dans le navigateur**
   marque/modèle, quantité, emplacement + champ « précision » (tiroir, boîte
   rouge…), notes, **photo** (prise directement avec l'appareil photo du
   téléphone, compressée automatiquement).
+- **Identification par IA** 🤖 : prends une photo de l'outil, touche
+  « Identifier avec l'IA », et le nom, la catégorie, la marque et une
+  description sont remplis automatiquement (vision via l'API Claude
+  d'Anthropic, avec un indicateur de confiance).
 - **Recherche instantanée** insensible aux accents, qui cherche dans le nom,
   la marque, les notes, la catégorie **et le chemin d'emplacement**.
 - **Filtres** par catégorie et par emplacement (incluant les sous-emplacements).
@@ -29,6 +33,23 @@ C'est tout. Les données sont stockées **localement dans le navigateur**
 - **Export / import JSON** : sauvegarde complète (photos incluses) pour ne
   rien perdre ou transférer l'inventaire sur un autre appareil.
 - Interface mobile d'abord, thème clair/sombre automatique.
+
+## Activer l'identification par IA
+
+1. Créer une clé API sur [console.anthropic.com](https://console.anthropic.com)
+   (compte Anthropic requis, facturation à l'usage — environ 1 centime par
+   photo analysée avec le modèle recommandé).
+2. Dans l'app, onglet **⚙️ Plus → Identification par IA** : coller la clé,
+   choisir le modèle (Claude Opus 5 recommandé pour la précision, Claude
+   Haiku 4.5 pour l'économie), enregistrer.
+3. Dans l'onglet **➕ Ajouter** : prendre la photo puis toucher
+   **🤖 Identifier l'outil avec l'IA**. Les champs déjà remplis à la main ne
+   sont jamais écrasés.
+
+La clé est stockée uniquement dans le navigateur de l'appareil (elle n'est
+**pas** incluse dans les exports JSON). Les photos analysées sont envoyées à
+l'API Anthropic uniquement au moment où tu touches le bouton — le reste de
+l'application fonctionne toujours 100 % hors-ligne.
 
 ## Conseils de rangement
 

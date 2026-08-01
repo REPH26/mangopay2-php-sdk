@@ -254,6 +254,8 @@
           <span id="photo-hint">📷 Toucher pour prendre une photo</span>
           <input type="file" id="f-photo" accept="image/*" capture="environment">
         </div>
+        <button type="button" class="btn secondary" id="ai-identify">🤖 Identifier l'outil avec l'IA</button>
+        <div id="ai-status" style="font-size:12.5px;color:var(--text-dim);margin-top:8px;text-align:center"></div>
         <button type="submit" class="btn" id="form-submit">Enregistrer l'outil</button>
         <button type="button" class="btn secondary" id="form-cancel" style="display:none">Annuler la modification</button>
       </form>
@@ -286,6 +288,24 @@
       <div class="stat"><div class="n" id="stat-unranged">0</div><div class="l">non rangés</div></div>
     </div>
     <div class="panel" style="margin-top:14px">
+      <h2>🤖 Identification par IA</h2>
+      <p style="font-size:12.5px;color:var(--text-dim);margin-bottom:4px">
+        Prends une photo d'un outil dans l'onglet ➕, touche « Identifier avec l'IA » :
+        le nom, la catégorie, la marque et une description sont remplis automatiquement.
+        Nécessite une clé API Anthropic (à créer sur
+        <b>console.anthropic.com</b>). La clé reste stockée uniquement sur cet appareil
+        et coûte environ 1 centime par photo analysée.
+      </p>
+      <label for="ai-key">Clé API Anthropic</label>
+      <input type="password" id="ai-key" placeholder="sk-ant-…" autocomplete="off">
+      <label for="ai-model">Modèle</label>
+      <select id="ai-model">
+        <option value="claude-opus-5">Claude Opus 5 — le plus précis (recommandé)</option>
+        <option value="claude-haiku-4-5">Claude Haiku 4.5 — plus rapide et économique</option>
+      </select>
+      <button class="btn" id="ai-save">Enregistrer les réglages IA</button>
+    </div>
+    <div class="panel">
       <h2>💾 Sauvegarde</h2>
       <p style="font-size:12.5px;color:var(--text-dim)">
         Tes données sont stockées uniquement sur cet appareil (navigateur).
@@ -624,6 +644,124 @@ window.viewPhoto = id => {
     <button class="btn secondary" onclick="closeModal()">Fermer</button>`);
 };
 
+/* ================= IA : identification d'outil ================= */
+const AI_STORAGE = 'mon-atelier-ia';
+
+function getAiSettings() {
+  try { return JSON.parse(localStorage.getItem(AI_STORAGE)) || {}; } catch { return {}; }
+}
+function saveAiSettings(s) {
+  localStorage.setItem(AI_STORAGE, JSON.stringify(s));
+}
+
+/* Schéma JSON imposé à la réponse du modèle (sortie structurée) */
+const AI_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['nom', 'categorie', 'marque', 'description', 'confiance'],
+  properties: {
+    nom: { type: 'string', description: "Nom courant de l'outil en français, court et précis (ex : Clé à molette, Perceuse à percussion)" },
+    categorie: { type: 'string', enum: CATEGORIES, description: "Catégorie la plus adaptée" },
+    marque: { type: 'string', description: "Marque et modèle si lisibles sur la photo, sinon chaîne vide" },
+    description: { type: 'string', description: "1 à 2 phrases utiles pour un inventaire : taille, usage, état, accessoires visibles" },
+    confiance: { type: 'string', enum: ['haute', 'moyenne', 'basse'] }
+  }
+};
+
+async function identifyTool() {
+  const s = getAiSettings();
+  if (!s.apiKey) {
+    alert("Configure d'abord ta clé API Anthropic dans l'onglet ⚙️ Plus (section « Identification par IA »).");
+    gotoTab('tab-more');
+    return;
+  }
+  /* photo prise à l'instant, ou photo existante de l'outil en cours de modification */
+  let img = photoData;
+  if (!img && $('f-id').value) {
+    const t = tools.find(x => x.id === $('f-id').value);
+    img = t && t.photo;
+  }
+  if (!img) { toast('📷 Prends d\'abord une photo de l\'outil'); return; }
+
+  const btn = $('ai-identify');
+  const status = $('ai-status');
+  btn.disabled = true;
+  btn.textContent = '🤖 Analyse en cours…';
+  status.textContent = '';
+
+  const model = s.model || 'claude-opus-5';
+  const body = {
+    model,
+    max_tokens: 2048,
+    messages: [{
+      role: 'user',
+      content: [
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img.split(',')[1] } },
+        { type: 'text', text: "Identifie l'outil ou le matériel de bricolage sur cette photo, pour un inventaire d'atelier personnel. S'il y a plusieurs objets, décris l'objet principal." }
+      ]
+    }],
+    output_config: { format: { type: 'json_schema', schema: AI_SCHEMA } }
+  };
+  const headers = {
+    'x-api-key': s.apiKey,
+    'anthropic-version': '2023-06-01',
+    'anthropic-dangerous-direct-browser-access': 'true',
+    'content-type': 'application/json'
+  };
+  if (model === 'claude-opus-5') {
+    // Analyse rapide : effort réduit + repli automatique si les classifieurs déclinent
+    body.output_config.effort = 'low';
+    body.fallbacks = 'default';
+    headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
+  }
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', headers, body: JSON.stringify(body)
+    });
+    const data = await resp.json();
+    if (!resp.ok) {
+      const msg = (data.error && data.error.message) || ('erreur ' + resp.status);
+      if (resp.status === 401) throw new Error('Clé API invalide — vérifie-la dans ⚙️ Plus.');
+      if (resp.status === 429) throw new Error('Trop de requêtes, réessaie dans quelques secondes.');
+      throw new Error(msg);
+    }
+    if (data.stop_reason === 'refusal') throw new Error("L'IA a décliné l'analyse de cette image.");
+    const textBlock = (data.content || []).find(b => b.type === 'text');
+    if (!textBlock) throw new Error('Réponse vide du modèle.');
+    const info = JSON.parse(textBlock.text);
+
+    /* Remplit les champs sans écraser ce que l'utilisateur a déjà saisi */
+    if (info.nom && !$('f-name').value.trim()) $('f-name').value = info.nom;
+    if (info.categorie && CATEGORIES.includes(info.categorie)) $('f-cat').value = info.categorie;
+    if (info.marque && !$('f-brand').value.trim()) $('f-brand').value = info.marque;
+    if (info.description && !$('f-notes').value.trim()) $('f-notes').value = info.description;
+
+    const conf = { haute: '✅ confiance haute', moyenne: '🟡 confiance moyenne', basse: '🔴 confiance basse — vérifie le nom' }[info.confiance] || '';
+    status.textContent = `Identifié : ${info.nom}${info.marque ? ' (' + info.marque + ')' : ''} · ${conf}`;
+    toast('🤖 Fiche remplie par l\'IA');
+  } catch (err) {
+    status.textContent = '⚠️ ' + err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🤖 Identifier l\'outil avec l\'IA';
+  }
+}
+
+$('ai-identify').addEventListener('click', identifyTool);
+
+$('ai-save').addEventListener('click', () => {
+  const s = { apiKey: $('ai-key').value.trim(), model: $('ai-model').value };
+  saveAiSettings(s);
+  toast(s.apiKey ? '🤖 Réglages IA enregistrés' : '🤖 Clé effacée');
+});
+
+function loadAiSettingsUI() {
+  const s = getAiSettings();
+  $('ai-key').value = s.apiKey || '';
+  $('ai-model').value = s.model || 'claude-opus-5';
+}
+
 /* ================= Emplacements ================= */
 function renderLocTree() {
   const build = parentId => {
@@ -791,6 +929,7 @@ $('modal-bg').addEventListener('click', e => { if (e.target === $('modal-bg')) c
     alert('Stockage local indisponible (navigation privée ?). Les données ne seront pas conservées.');
     tools = []; locs = [];
   }
+  loadAiSettingsUI();
   refresh();
 })();
 </script>
