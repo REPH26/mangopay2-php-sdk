@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1a56db">
+<title>Mon Atelier — Inventaire d'outillage</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --text: #1a1d21;
+    --text-dim: #6b7280;
+    --accent: #1a56db;
+    --accent-soft: #e8effc;
+    --border: #e2e4e8;
+    --danger: #dc2626;
+    --ok: #059669;
+    --shadow: 0 1px 3px rgba(0,0,0,.08);
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111318;
+      --card: #1c1f26;
+      --text: #e8eaed;
+      --text-dim: #9aa0a8;
+      --accent: #6b9bf5;
+      --accent-soft: #1e2b45;
+      --border: #2c3038;
+      --shadow: 0 1px 3px rgba(0,0,0,.4);
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding-bottom: 70px; /* place pour la nav */
+    -webkit-tap-highlight-color: transparent;
+  }
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px;
+  }
+  header h1 { font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  header h1 small { font-weight: 400; color: var(--text-dim); font-size: 12px; margin-left: auto; }
+  .searchbar { margin-top: 10px; display: flex; gap: 8px; }
+  .searchbar input {
+    flex: 1; padding: 10px 14px; font-size: 16px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--bg); color: var(--text); outline: none;
+  }
+  .searchbar input:focus { border-color: var(--accent); }
+  .filters { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; padding-bottom: 2px; }
+  .filters select {
+    padding: 7px 10px; font-size: 13px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+    max-width: 48%;
+  }
+  main { padding: 14px 14px 20px; max-width: 720px; margin: 0 auto; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+
+  /* ---- Cartes outil ---- */
+  .count { font-size: 13px; color: var(--text-dim); margin-bottom: 10px; }
+  .tool-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 12px; margin-bottom: 10px;
+    display: flex; gap: 12px; align-items: flex-start;
+  }
+  .tool-thumb {
+    width: 64px; height: 64px; flex: none; border-radius: 8px;
+    background: var(--accent-soft); display: flex; align-items: center;
+    justify-content: center; font-size: 28px; overflow: hidden; cursor: pointer;
+  }
+  .tool-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .tool-body { flex: 1; min-width: 0; }
+  .tool-name { font-weight: 600; font-size: 15px; }
+  .tool-meta { font-size: 12.5px; color: var(--text-dim); margin-top: 2px; }
+  .tool-loc {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 12.5px; color: var(--accent); background: var(--accent-soft);
+    padding: 3px 8px; border-radius: 20px; margin-top: 6px; max-width: 100%;
+  }
+  .tool-loc span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tool-notes { font-size: 12.5px; color: var(--text-dim); margin-top: 5px; font-style: italic; }
+  .tool-actions { display: flex; flex-direction: column; gap: 6px; }
+  .tool-actions button {
+    border: 1px solid var(--border); background: var(--bg); color: var(--text-dim);
+    border-radius: 8px; width: 34px; height: 34px; font-size: 15px; cursor: pointer;
+  }
+  .qty-badge {
+    font-size: 11px; background: var(--border); border-radius: 10px;
+    padding: 1px 7px; margin-left: 6px; color: var(--text-dim); font-weight: 500;
+  }
+
+  /* ---- Formulaires ---- */
+  .panel {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px;
+    margin-bottom: 14px;
+  }
+  .panel h2 { font-size: 15px; margin-bottom: 12px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 5px; }
+  label:first-of-type { margin-top: 0; }
+  input[type=text], input[type=number], select, textarea {
+    width: 100%; padding: 10px 12px; font-size: 16px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--bg); color: var(--text); outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 60px; }
+  .row2 { display: grid; grid-template-columns: 1fr 90px; gap: 10px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 12px 18px; font-size: 15px; font-weight: 600;
+    border: none; border-radius: 10px; cursor: pointer;
+    background: var(--accent); color: #fff; width: 100%; margin-top: 16px;
+  }
+  .btn.secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border); margin-top: 10px; }
+  .btn.danger { background: var(--danger); }
+  .btn.small { width: auto; padding: 8px 14px; font-size: 13px; margin-top: 0; }
+  .photo-zone {
+    margin-top: 5px; border: 2px dashed var(--border); border-radius: 10px;
+    padding: 14px; text-align: center; color: var(--text-dim); font-size: 13px;
+    cursor: pointer; position: relative; overflow: hidden;
+  }
+  .photo-zone img { max-width: 100%; max-height: 160px; border-radius: 8px; }
+  .photo-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+  /* ---- Emplacements ---- */
+  .loc-node { margin-left: 0; }
+  .loc-node .loc-node { margin-left: 18px; border-left: 2px solid var(--border); padding-left: 10px; }
+  .loc-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 6px; border-radius: 8px;
+  }
+  .loc-row:hover { background: var(--accent-soft); }
+  .loc-row .name { flex: 1; font-size: 14.5px; cursor: pointer; }
+  .loc-row .badge { font-size: 11px; color: var(--text-dim); }
+  .loc-row button {
+    border: none; background: none; font-size: 14px; cursor: pointer;
+    color: var(--text-dim); padding: 4px 6px;
+  }
+  .empty {
+    text-align: center; color: var(--text-dim); padding: 40px 20px; font-size: 14px;
+    line-height: 1.6;
+  }
+  .empty .big { font-size: 40px; display: block; margin-bottom: 10px; }
+
+  /* ---- Stats ---- */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px; text-align: center;
+  }
+  .stat .n { font-size: 26px; font-weight: 700; color: var(--accent); }
+  .stat .l { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+
+  /* ---- Nav bas ---- */
+  nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+    background: var(--card); border-top: 1px solid var(--border);
+    display: flex; padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav button {
+    flex: 1; border: none; background: none; padding: 9px 4px 8px;
+    font-size: 10.5px; color: var(--text-dim); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  nav button .ico { font-size: 21px; }
+  nav button.active { color: var(--accent); font-weight: 600; }
+
+  /* ---- Modale ---- */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 40;
+    display: none; align-items: flex-end; justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--card); border-radius: 16px 16px 0 0; width: 100%; max-width: 720px;
+    max-height: 88vh; overflow-y: auto; padding: 18px 16px 24px;
+  }
+  @media (min-width: 720px) {
+    .modal-bg { align-items: center; }
+    .modal { border-radius: 16px; }
+  }
+  .modal h2 { font-size: 16px; margin-bottom: 12px; }
+  .photo-view { display: flex; align-items: center; justify-content: center; }
+  .photo-view img { max-width: 100%; max-height: 80vh; border-radius: 10px; }
+  .toast {
+    position: fixed; bottom: 78px; left: 50%; transform: translateX(-50%);
+    background: var(--text); color: var(--bg); padding: 10px 18px;
+    border-radius: 24px; font-size: 13.5px; z-index: 50; opacity: 0;
+    transition: opacity .25s; pointer-events: none; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧰 Mon Atelier <small id="header-count"></small></h1>
+  <div class="searchbar" id="search-zone">
+    <input type="search" id="search" placeholder="Rechercher un outil… (ex: clé à molette)" autocomplete="off">
+  </div>
+  <div class="filters" id="filter-zone">
+    <select id="filter-cat"><option value="">Toutes catégories</option></select>
+    <select id="filter-loc"><option value="">Tous emplacements</option></select>
+  </div>
+</header>
+
+<main>
+
+  <!-- ============ ONGLET RECHERCHE ============ -->
+  <section class="tab active" id="tab-search">
+    <div class="count" id="result-count"></div>
+    <div id="tool-list"></div>
+  </section>
+
+  <!-- ============ ONGLET AJOUTER ============ -->
+  <section class="tab" id="tab-add">
+    <div class="panel">
+      <h2 id="form-title">➕ Ajouter un outil</h2>
+      <form id="tool-form">
+        <input type="hidden" id="f-id">
+        <label for="f-name">Nom de l'outil *</label>
+        <input type="text" id="f-name" required placeholder="ex : Perceuse à percussion">
+        <div class="row2">
+          <div>
+            <label for="f-cat">Catégorie</label>
+            <select id="f-cat"></select>
+          </div>
+          <div>
+            <label for="f-qty">Quantité</label>
+            <input type="number" id="f-qty" min="1" value="1">
+          </div>
+        </div>
+        <label for="f-brand">Marque / modèle</label>
+        <input type="text" id="f-brand" placeholder="ex : Bosch GSB 18V">
+        <label for="f-loc">Emplacement</label>
+        <select id="f-loc"><option value="">— Non rangé —</option></select>
+        <label for="f-precise">Précision (boîte, tiroir, étagère…)</label>
+        <input type="text" id="f-precise" placeholder="ex : boîte rouge, étagère du haut">
+        <label for="f-notes">Notes</label>
+        <textarea id="f-notes" placeholder="ex : mèches dans la même boîte, batterie de rechange…"></textarea>
+        <label>Photo</label>
+        <div class="photo-zone" id="photo-zone">
+          <span id="photo-hint">📷 Toucher pour prendre une photo</span>
+          <input type="file" id="f-photo" accept="image/*" capture="environment">
+        </div>
+        <button type="submit" class="btn" id="form-submit">Enregistrer l'outil</button>
+        <button type="button" class="btn secondary" id="form-cancel" style="display:none">Annuler la modification</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ ONGLET EMPLACEMENTS ============ -->
+  <section class="tab" id="tab-locs">
+    <div class="panel">
+      <h2>📍 Mes emplacements</h2>
+      <p style="font-size:12.5px;color:var(--text-dim);margin-bottom:12px">
+        Crée ta hiérarchie de rangement : pièce → meuble/placard → étagère/boîte.
+        Touche un emplacement pour voir ce qu'il contient.
+      </p>
+      <div id="loc-tree"></div>
+      <button class="btn secondary" id="loc-add-root">＋ Ajouter un lieu (pièce, cave, garage…)</button>
+    </div>
+    <div class="panel" id="loc-content-panel" style="display:none">
+      <h2 id="loc-content-title"></h2>
+      <div id="loc-content-list"></div>
+    </div>
+  </section>
+
+  <!-- ============ ONGLET PLUS ============ -->
+  <section class="tab" id="tab-more">
+    <div class="stats-grid">
+      <div class="stat"><div class="n" id="stat-tools">0</div><div class="l">outils</div></div>
+      <div class="stat"><div class="n" id="stat-locs">0</div><div class="l">emplacements</div></div>
+      <div class="stat"><div class="n" id="stat-cats">0</div><div class="l">catégories utilisées</div></div>
+      <div class="stat"><div class="n" id="stat-unranged">0</div><div class="l">non rangés</div></div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <h2>💾 Sauvegarde</h2>
+      <p style="font-size:12.5px;color:var(--text-dim)">
+        Tes données sont stockées uniquement sur cet appareil (navigateur).
+        Exporte régulièrement une sauvegarde, et importe-la pour transférer
+        l'inventaire sur un autre appareil.
+      </p>
+      <button class="btn" id="btn-export">⬇️ Exporter la sauvegarde (JSON)</button>
+      <button class="btn secondary" id="btn-import">⬆️ Importer une sauvegarde</button>
+      <input type="file" id="import-file" accept=".json,application/json" style="display:none">
+    </div>
+    <div class="panel">
+      <h2>ℹ️ Astuces</h2>
+      <ul style="font-size:13px;color:var(--text-dim);padding-left:18px;line-height:1.8">
+        <li>Ajoute cette page à l'écran d'accueil de ton téléphone pour l'utiliser comme une appli.</li>
+        <li>Numérote tes boîtes (B1, B2…) et utilise le champ « Précision ».</li>
+        <li>La recherche ignore les accents et cherche aussi dans les marques, notes et emplacements.</li>
+        <li>Prends la photo de l'outil directement depuis le formulaire, elle est compressée automatiquement.</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<nav>
+  <button data-tab="tab-search" class="active"><span class="ico">🔍</span>Recherche</button>
+  <button data-tab="tab-add"><span class="ico">➕</span>Ajouter</button>
+  <button data-tab="tab-locs"><span class="ico">📍</span>Emplacements</button>
+  <button data-tab="tab-more"><span class="ico">⚙️</span>Plus</button>
+</nav>
+
+<div class="modal-bg" id="modal-bg">
+  <div class="modal" id="modal-content"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+/* ================= Base de données (IndexedDB) ================= */
+const DB_NAME = 'mon-atelier';
+const DB_VER = 1;
+let db = null;
+let tools = [];   // cache mémoire
+let locs = [];    // cache mémoire
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('outils')) d.createObjectStore('outils', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('lieux'))  d.createObjectStore('lieux',  { keyPath: 'id' });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+function store(name, mode = 'readonly') {
+  return db.transaction(name, mode).objectStore(name);
+}
+function dbGetAll(name) {
+  return new Promise((resolve, reject) => {
+    const req = store(name).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+function dbPut(name, obj) {
+  return new Promise((resolve, reject) => {
+    const req = store(name, 'readwrite').put(obj);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+function dbDelete(name, id) {
+  return new Promise((resolve, reject) => {
+    const req = store(name, 'readwrite').delete(id);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+function dbClear(name) {
+  return new Promise((resolve, reject) => {
+    const req = store(name, 'readwrite').clear();
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/* ================= Utilitaires ================= */
+const $ = id => document.getElementById(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const esc = s => (s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+const CATEGORIES = [
+  'Perçage', 'Vissage', 'Découpe / sciage', 'Ponçage', 'Mesure / traçage',
+  'Plomberie', 'Électricité', 'Menuiserie', 'Maçonnerie', 'Peinture',
+  'Électroportatif', 'Outils à main', 'Serrage / fixation',
+  'Consommables / accessoires', 'Jardin / extérieur', 'Autre'
+];
+const CAT_ICONS = {
+  'Perçage': '🕳️', 'Vissage': '🪛', 'Découpe / sciage': '🪚', 'Ponçage': '🌀',
+  'Mesure / traçage': '📏', 'Plomberie': '🔧', 'Électricité': '⚡', 'Menuiserie': '🪵',
+  'Maçonnerie': '🧱', 'Peinture': '🖌️', 'Électroportatif': '🔋', 'Outils à main': '🔨',
+  'Serrage / fixation': '🗜️', 'Consommables / accessoires': '📦',
+  'Jardin / extérieur': '🌿', 'Autre': '🧰'
+};
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* Chemin complet d'un emplacement : "Cave 1 › Étagère A › Boîte 3" */
+function locPath(id) {
+  const parts = [];
+  let cur = locs.find(l => l.id === id);
+  let guard = 0;
+  while (cur && guard++ < 20) {
+    parts.unshift(cur.name);
+    cur = locs.find(l => l.id === cur.parentId);
+  }
+  return parts.join(' › ');
+}
+function locChildren(parentId) {
+  return locs.filter(l => (l.parentId || null) === (parentId || null))
+             .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+}
+function locDescendants(id) {
+  const out = [];
+  const walk = pid => locChildren(pid).forEach(c => { out.push(c.id); walk(c.id); });
+  walk(id);
+  return out;
+}
+function toolsInLoc(id, deep = false) {
+  const ids = deep ? [id, ...locDescendants(id)] : [id];
+  return tools.filter(t => ids.includes(t.locationId));
+}
+
+/* ================= Photos : compression ================= */
+function compressImage(file, maxSize = 800, quality = 0.72) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('image invalide'));
+      img.onload = () => {
+        const ratio = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * ratio);
+        canvas.height = Math.round(img.height * ratio);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ================= Onglets ================= */
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    $(btn.dataset.tab).classList.add('active');
+    const onSearch = btn.dataset.tab === 'tab-search';
+    $('search-zone').style.display = onSearch ? 'flex' : 'none';
+    $('filter-zone').style.display = onSearch ? 'flex' : 'none';
+    window.scrollTo(0, 0);
+  });
+});
+function gotoTab(tabId) {
+  document.querySelector(`nav button[data-tab="${tabId}"]`).click();
+}
+
+/* ================= Liste + recherche ================= */
+function matches(tool, q) {
+  if (!q) return true;
+  const hay = norm([
+    tool.name, tool.brand, tool.category, tool.notes, tool.precise,
+    tool.locationId ? locPath(tool.locationId) : ''
+  ].join(' '));
+  return q.split(/\s+/).every(w => hay.includes(w));
+}
+
+function renderList() {
+  const q = norm($('search').value.trim());
+  const fcat = $('filter-cat').value;
+  const floc = $('filter-loc').value;
+  let list = tools.filter(t => matches(t, q));
+  if (fcat) list = list.filter(t => t.category === fcat);
+  if (floc) {
+    const ids = [floc, ...locDescendants(floc)];
+    list = list.filter(t => ids.includes(t.locationId));
+  }
+  list.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+
+  $('header-count').textContent = tools.length ? `${tools.length} outil${tools.length > 1 ? 's' : ''}` : '';
+  $('result-count').textContent = tools.length
+    ? `${list.length} résultat${list.length > 1 ? 's' : ''}`
+    : '';
+
+  if (!tools.length) {
+    $('tool-list').innerHTML = `<div class="empty"><span class="big">🧰</span>
+      Ton inventaire est vide.<br>Commence par créer tes <b>emplacements</b>
+      (onglet 📍), puis <b>ajoute tes outils</b> (onglet ➕).</div>`;
+    return;
+  }
+  if (!list.length) {
+    $('tool-list').innerHTML = `<div class="empty"><span class="big">🤷</span>Aucun outil ne correspond.</div>`;
+    return;
+  }
+  $('tool-list').innerHTML = list.map(toolCardHTML).join('');
+}
+
+function toolCardHTML(t) {
+  const icon = CAT_ICONS[t.category] || '🧰';
+  const thumb = t.photo
+    ? `<div class="tool-thumb" onclick="viewPhoto('${t.id}')"><img src="${t.photo}" alt=""></div>`
+    : `<div class="tool-thumb">${icon}</div>`;
+  const loc = t.locationId
+    ? `<div class="tool-loc">📍 <span>${esc(locPath(t.locationId))}${t.precise ? ' — ' + esc(t.precise) : ''}</span></div>`
+    : (t.precise ? `<div class="tool-loc">📍 <span>${esc(t.precise)}</span></div>`
+                 : `<div class="tool-loc" style="color:var(--text-dim);background:var(--border)">📍 <span>non rangé</span></div>`);
+  return `<div class="tool-card">
+    ${thumb}
+    <div class="tool-body">
+      <div class="tool-name">${esc(t.name)}${t.qty > 1 ? `<span class="qty-badge">×${t.qty}</span>` : ''}</div>
+      <div class="tool-meta">${esc(t.category || '')}${t.brand ? ' · ' + esc(t.brand) : ''}</div>
+      ${loc}
+      ${t.notes ? `<div class="tool-notes">${esc(t.notes)}</div>` : ''}
+    </div>
+    <div class="tool-actions">
+      <button title="Modifier" onclick="editTool('${t.id}')">✏️</button>
+      <button title="Supprimer" onclick="deleteTool('${t.id}')">🗑️</button>
+    </div>
+  </div>`;
+}
+
+$('search').addEventListener('input', renderList);
+$('filter-cat').addEventListener('change', renderList);
+$('filter-loc').addEventListener('change', renderList);
+
+/* ================= Formulaire outil ================= */
+let photoData = null;
+
+$('f-photo').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    photoData = await compressImage(file);
+    $('photo-hint').innerHTML = `<img src="${photoData}" alt="photo">`;
+  } catch {
+    toast('Impossible de lire cette image');
+  }
+});
+
+$('tool-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const id = $('f-id').value || uid();
+  const existing = tools.find(t => t.id === id);
+  const tool = {
+    id,
+    name: $('f-name').value.trim(),
+    category: $('f-cat').value,
+    qty: Math.max(1, parseInt($('f-qty').value, 10) || 1),
+    brand: $('f-brand').value.trim(),
+    locationId: $('f-loc').value || null,
+    precise: $('f-precise').value.trim(),
+    notes: $('f-notes').value.trim(),
+    photo: photoData !== null ? photoData : (existing ? existing.photo : null),
+    createdAt: existing ? existing.createdAt : Date.now(),
+    updatedAt: Date.now()
+  };
+  if (!tool.name) return;
+  await dbPut('outils', tool);
+  if (existing) Object.assign(existing, tool); else tools.push(tool);
+  toast(existing ? '✅ Outil modifié' : '✅ Outil ajouté');
+  resetForm();
+  refresh();
+  if (existing) gotoTab('tab-search');
+});
+
+function resetForm() {
+  $('tool-form').reset();
+  $('f-id').value = '';
+  $('f-qty').value = 1;
+  photoData = null;
+  $('photo-hint').innerHTML = '📷 Toucher pour prendre une photo';
+  $('form-title').textContent = '➕ Ajouter un outil';
+  $('form-submit').textContent = "Enregistrer l'outil";
+  $('form-cancel').style.display = 'none';
+}
+$('form-cancel').addEventListener('click', () => { resetForm(); gotoTab('tab-search'); });
+
+window.editTool = id => {
+  const t = tools.find(x => x.id === id);
+  if (!t) return;
+  $('f-id').value = t.id;
+  $('f-name').value = t.name;
+  $('f-cat').value = t.category || CATEGORIES[0];
+  $('f-qty').value = t.qty || 1;
+  $('f-brand').value = t.brand || '';
+  $('f-loc').value = t.locationId || '';
+  $('f-precise').value = t.precise || '';
+  $('f-notes').value = t.notes || '';
+  photoData = null;
+  $('photo-hint').innerHTML = t.photo ? `<img src="${t.photo}" alt="photo">` : '📷 Toucher pour prendre une photo';
+  $('form-title').textContent = '✏️ Modifier l\'outil';
+  $('form-submit').textContent = 'Enregistrer les modifications';
+  $('form-cancel').style.display = 'block';
+  gotoTab('tab-add');
+};
+
+window.deleteTool = async id => {
+  const t = tools.find(x => x.id === id);
+  if (!t) return;
+  if (!confirm(`Supprimer « ${t.name} » de l'inventaire ?`)) return;
+  await dbDelete('outils', id);
+  tools = tools.filter(x => x.id !== id);
+  toast('🗑️ Outil supprimé');
+  refresh();
+};
+
+window.viewPhoto = id => {
+  const t = tools.find(x => x.id === id);
+  if (!t || !t.photo) return;
+  openModal(`<div class="photo-view"><img src="${t.photo}" alt="${esc(t.name)}"></div>
+    <button class="btn secondary" onclick="closeModal()">Fermer</button>`);
+};
+
+/* ================= Emplacements ================= */
+function renderLocTree() {
+  const build = parentId => {
+    const children = locChildren(parentId);
+    if (!children.length) return '';
+    return children.map(l => {
+      const nb = toolsInLoc(l.id, true).length;
+      return `<div class="loc-node">
+        <div class="loc-row">
+          <span class="name" onclick="showLocContent('${l.id}')">📂 ${esc(l.name)}</span>
+          <span class="badge">${nb ? nb + ' outil' + (nb > 1 ? 's' : '') : ''}</span>
+          <button title="Ajouter un sous-emplacement" onclick="addLoc('${l.id}')">➕</button>
+          <button title="Renommer" onclick="renameLoc('${l.id}')">✏️</button>
+          <button title="Supprimer" onclick="deleteLoc('${l.id}')">🗑️</button>
+        </div>
+        ${build(l.id)}
+      </div>`;
+    }).join('');
+  };
+  const html = build(null);
+  $('loc-tree').innerHTML = html || `<div class="empty" style="padding:20px"><span class="big">📍</span>
+    Aucun emplacement pour l'instant.<br>Exemples : <i>Garage</i>, <i>Cave 1</i>, <i>Buanderie</i>…</div>`;
+}
+
+window.addLoc = parentId => {
+  const parentName = parentId ? locPath(parentId) : null;
+  const name = prompt(parentName
+    ? `Nouveau sous-emplacement dans « ${parentName} » :\n(ex : Étagère métallique, Boîte 3, Tiroir du haut…)`
+    : 'Nouveau lieu :\n(ex : Garage, Cave 1, Placard entrée…)');
+  if (!name || !name.trim()) return;
+  const loc = { id: uid(), name: name.trim(), parentId: parentId || null };
+  dbPut('lieux', loc).then(() => { locs.push(loc); refresh(); toast('📍 Emplacement créé'); });
+};
+$('loc-add-root').addEventListener('click', () => addLoc(null));
+
+window.renameLoc = id => {
+  const l = locs.find(x => x.id === id);
+  if (!l) return;
+  const name = prompt('Nouveau nom :', l.name);
+  if (!name || !name.trim()) return;
+  l.name = name.trim();
+  dbPut('lieux', l).then(refresh);
+};
+
+window.deleteLoc = async id => {
+  const l = locs.find(x => x.id === id);
+  if (!l) return;
+  if (locChildren(id).length) { alert('Supprime ou déplace d\'abord les sous-emplacements.'); return; }
+  const inside = toolsInLoc(id).length;
+  if (inside) {
+    if (!confirm(`« ${l.name} » contient ${inside} outil(s).\nLes outils seront marqués « non rangés ». Continuer ?`)) return;
+    for (const t of toolsInLoc(id)) { t.locationId = null; await dbPut('outils', t); }
+  } else {
+    if (!confirm(`Supprimer l'emplacement « ${l.name} » ?`)) return;
+  }
+  await dbDelete('lieux', id);
+  locs = locs.filter(x => x.id !== id);
+  refresh();
+};
+
+window.showLocContent = id => {
+  const panel = $('loc-content-panel');
+  const inside = toolsInLoc(id, true).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  $('loc-content-title').textContent = `📂 ${locPath(id)}`;
+  $('loc-content-list').innerHTML = inside.length
+    ? inside.map(toolCardHTML).join('')
+    : '<div class="empty" style="padding:16px">Rien dans cet emplacement.</div>';
+  panel.style.display = 'block';
+  panel.scrollIntoView({ behavior: 'smooth' });
+};
+
+/* Options des <select> d'emplacements (arbre indenté) */
+function locOptionsHTML(selected) {
+  const out = [];
+  const walk = (parentId, depth) => {
+    locChildren(parentId).forEach(l => {
+      out.push(`<option value="${l.id}" ${l.id === selected ? 'selected' : ''}>${'  '.repeat(depth)}${depth ? '└ ' : ''}${esc(l.name)}</option>`);
+      walk(l.id, depth + 1);
+    });
+  };
+  walk(null, 0);
+  return out.join('');
+}
+
+/* ================= Sélecteurs & stats ================= */
+function refreshSelectors() {
+  $('f-cat').innerHTML = CATEGORIES.map(c => `<option>${c}</option>`).join('');
+  const keepLoc = $('f-loc').value;
+  $('f-loc').innerHTML = '<option value="">— Non rangé —</option>' + locOptionsHTML(keepLoc);
+  const keepFcat = $('filter-cat').value;
+  const usedCats = [...new Set(tools.map(t => t.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+  $('filter-cat').innerHTML = '<option value="">Toutes catégories</option>' +
+    usedCats.map(c => `<option ${c === keepFcat ? 'selected' : ''}>${esc(c)}</option>`).join('');
+  const keepFloc = $('filter-loc').value;
+  $('filter-loc').innerHTML = '<option value="">Tous emplacements</option>' + locOptionsHTML(keepFloc);
+}
+
+function refreshStats() {
+  $('stat-tools').textContent = tools.length;
+  $('stat-locs').textContent = locs.length;
+  $('stat-cats').textContent = new Set(tools.map(t => t.category).filter(Boolean)).size;
+  $('stat-unranged').textContent = tools.filter(t => !t.locationId).length;
+}
+
+function refresh() {
+  refreshSelectors();
+  renderList();
+  renderLocTree();
+  refreshStats();
+}
+
+/* ================= Export / Import ================= */
+$('btn-export').addEventListener('click', () => {
+  const data = { app: 'mon-atelier', version: 1, exportedAt: new Date().toISOString(), lieux: locs, outils: tools };
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const d = new Date();
+  a.download = `mon-atelier-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('💾 Sauvegarde exportée');
+});
+
+$('btn-import').addEventListener('click', () => $('import-file').click());
+$('import-file').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!Array.isArray(data.outils) || !Array.isArray(data.lieux)) throw new Error('format');
+      if (!confirm(`Importer ${data.outils.length} outil(s) et ${data.lieux.length} emplacement(s) ?\n⚠️ Cela REMPLACE l'inventaire actuel de cet appareil.`)) return;
+      await dbClear('outils');
+      await dbClear('lieux');
+      for (const l of data.lieux) await dbPut('lieux', l);
+      for (const t of data.outils) await dbPut('outils', t);
+      locs = data.lieux;
+      tools = data.outils;
+      refresh();
+      toast('✅ Sauvegarde importée');
+    } catch {
+      alert('Fichier invalide : ce n\'est pas une sauvegarde Mon Atelier.');
+    }
+    e.target.value = '';
+  };
+  reader.readAsText(file);
+});
+
+/* ================= Modale ================= */
+function openModal(html) {
+  $('modal-content').innerHTML = html;
+  $('modal-bg').classList.add('open');
+}
+window.closeModal = () => $('modal-bg').classList.remove('open');
+$('modal-bg').addEventListener('click', e => { if (e.target === $('modal-bg')) closeModal(); });
+
+/* ================= Démarrage ================= */
+(async function init() {
+  try {
+    db = await openDB();
+    [tools, locs] = await Promise.all([dbGetAll('outils'), dbGetAll('lieux')]);
+  } catch (err) {
+    alert('Stockage local indisponible (navigation privée ?). Les données ne seront pas conservées.');
+    tools = []; locs = [];
+  }
+  refresh();
+})();
+</script>
+</body>
+</html>
